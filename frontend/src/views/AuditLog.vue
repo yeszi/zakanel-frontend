@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex">
     <!-- Sidebar -->
-    <div class="w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
+    <div class="app-sidebar w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
       <h1 class="text-lg font-bold text-blue-700">MENU</h1>
       <p class="text-xs text-gray-400 mt-1">Admin</p>
       <nav class="mt-8 space-y-2 flex-1">
@@ -14,7 +14,7 @@
     </div>
 
     <!-- Content -->
-    <div class="flex-1 p-8 min-w-0">
+    <div class="app-main flex-1 min-w-0 p-8">
       <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
           <h1 class="text-2xl font-bold text-gray-800">Audit Log</h1>
@@ -122,7 +122,7 @@ const chain = ref(null)
 const filter = reactive({ action: '', status: '', limit: 100 })
 const actions = ['LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'LOGOUT', 'ACCESS_DENIED',
   'PENERBIT_ADD', 'PENERBIT_REVOKE', 'PENERBIT_ACTIVATE', 'CERT_PREPARE', 'CERT_PUBLISH',
-  'CERT_VERIFY', 'PROOF_REBUILD', 'AUDIT_VERIFY', 'ADMIN_BOOTSTRAP']
+  'CERT_DRAFT_DELETE', 'CERT_VERIFY', 'PROOF_REBUILD', 'AUDIT_VERIFY', 'ADMIN_BOOTSTRAP']
 
 const load = async () => {
   loading.value = true

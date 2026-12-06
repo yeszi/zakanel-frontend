@@ -1,19 +1,20 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex">
     <!-- Sidebar -->
-    <div class="w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
+    <div class="app-sidebar w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
       <h1 class="text-lg font-bold text-blue-700">MENU</h1>
       <p class="text-xs text-gray-400 mt-1">Penerbit</p>
       <nav class="mt-8 space-y-2 flex-1">
         <router-link to="/publisher" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50">Dashboard</router-link>
         <router-link to="/publisher/terbitkan" class="block px-3 py-2 rounded-lg bg-blue-50 text-blue-700 font-medium">(+) Terbitkan Sertifikat</router-link>
+        <router-link to="/publisher/draft" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50">(…) Draft Sertifikat</router-link>
         <router-link to="/publisher/monitoring" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50">(=) Monitoring Data</router-link>
       </nav>
       <button @click="logout" class="block w-full text-left px-3 py-2 rounded-lg text-red-600 hover:bg-red-50">Logout</button>
     </div>
 
     <!-- Content -->
-    <div class="flex-1 p-8">
+    <div class="app-main flex-1 min-w-0 p-8">
       <h1 class="text-2xl font-bold text-gray-800 mb-6">Terbitkan Sertifikat</h1>
 
       <!-- Status MetaMask -->
@@ -48,7 +49,7 @@
               </div>
               <div>
                 <label class="form-label">Koordinat GPS</label>
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label class="text-xs">Latitude</label>
                     <input v-model="form.latitude" type="number" step="0.0000001" class="form-input w-full" required />
@@ -85,7 +86,7 @@
 
         <!-- Tabel Antrean -->
         <div class="lg:col-span-1">
-          <div class="card sticky top-8">
+          <div class="card lg:sticky lg:top-8">
             <div class="flex items-center justify-between mb-4">
               <h3 class="font-semibold text-gray-800">📋 Tabel Antrean</h3>
               <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">{{ batch.length }} data</span>
@@ -111,6 +112,10 @@
             <button @click="publishBatch" :disabled="batch.length === 0 || publishing || !isConnected" class="w-full btn-success py-3 mt-4 disabled:opacity-50 text-lg font-semibold">
               {{ publishing ? '⏳ Menerbitkan...' : 'Terbitkan Batch' }}
             </button>
+            <button @click="simpanDraft" :disabled="batch.length === 0 || publishing" class="w-full btn-secondary py-2 mt-2 disabled:opacity-50">
+              💾 Simpan sebagai Draft (terbitkan nanti)
+            </button>
+            <p class="text-xs text-gray-500 mt-1 text-center">Maksimal 3 draft. Lanjutkan dari menu <router-link to="/publisher/draft" class="text-blue-600 underline">Draft Sertifikat</router-link>.</p>
           </div>
         </div>
       </div>
@@ -137,7 +142,7 @@
             <label class="form-label">Nama Lokasi</label>
             <input v-model="editForm.nama_lokasi" type="text" class="form-input w-full" required />
           </div>
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="form-label">Latitude</label>
               <input v-model="editForm.latitude" type="number" step="0.0000001" class="form-input w-full" required />
@@ -147,7 +152,7 @@
               <input v-model="editForm.longitude" type="number" step="0.0000001" class="form-input w-full" required />
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="form-label">Waktu Mulai</label>
               <input v-model="editForm.waktu_mulai" type="datetime-local" class="form-input w-full" required />
@@ -432,6 +437,7 @@ const publishBatch = async () => {
   }
 
   publishing.value = true
+  let draftTersimpan = false
 
   try {
     const penerbitId = authStore.user?.id
@@ -451,6 +457,10 @@ const publishBatch = async () => {
     if (!prepareRes.data.success) {
       throw new Error(prepareRes.data.error || 'Gagal prepare sertifikat')
     }
+    // Sejak titik ini batch sudah tersimpan di server sebagai DRAFT
+    draftTersimpan = true
+    batch.value = []
+    localStorage.removeItem('batch_data')
 
     const allData = prepareRes.data.data || []
     const merkleRoot = prepareRes.data.merkle_root
@@ -489,9 +499,31 @@ const publishBatch = async () => {
     if (error.response?.data?.error) errorMessage = error.response.data.error
     else if (error.code === 'ACTION_REJECTED' || error.code === 4001) errorMessage = 'Transaksi dibatalkan di MetaMask'
     else if (error.message?.includes('insufficient funds')) errorMessage = 'Saldo ETH tidak cukup untuk gas fee!'
+    if (draftTersimpan) {
+      errorMessage += '\n\n💾 Data tidak hilang: batch sudah tersimpan sebagai DRAFT. Lanjutkan penerbitan dari menu "Draft Sertifikat".'
+    }
     alert('❌ Gagal: ' + errorMessage)
   }
 
+  publishing.value = false
+}
+
+// Simpan antrean sebagai draft di server (hashing + Merkle Tree dihitung sekarang),
+// transaksi blockchain dilakukan nanti dari menu Draft.
+const simpanDraft = async () => {
+  if (batch.value.length === 0) return
+  if (!confirm(`💾 Simpan ${batch.value.length} sertifikat sebagai draft?\n\nBelum ada transaksi blockchain. Maksimal 3 draft.`)) return
+  publishing.value = true
+  try {
+    const res = await api.post('/sertifikat/prepare', { sertifikat_list: batch.value })
+    if (!res.data.success) throw new Error(res.data.error || 'Gagal menyimpan draft')
+    batch.value = []
+    localStorage.removeItem('batch_data')
+    alert(`✅ ${res.data.count} sertifikat disimpan sebagai draft.\nMerkle Root: ${res.data.merkle_root.slice(0, 18)}...`)
+    router.push('/publisher/draft')
+  } catch (error) {
+    alert('❌ Gagal: ' + (error.response?.data?.error || error.message))
+  }
   publishing.value = false
 }
 

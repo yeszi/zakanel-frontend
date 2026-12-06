@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex">
     <!-- Sidebar -->
-    <div class="w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
+    <div class="app-sidebar w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
       <h1 class="text-lg font-bold text-blue-700">MENU</h1>
       <p class="text-xs text-gray-400 mt-1">Penerbit</p>
 
@@ -12,6 +12,7 @@
         <router-link to="/publisher/terbitkan" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors">
           (+) Terbitkan Sertifikat
         </router-link>
+        <router-link to="/publisher/draft" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50">(…) Draft Sertifikat</router-link>
         <router-link to="/publisher/monitoring" class="block px-3 py-2 rounded-lg bg-blue-50 text-blue-700 font-medium">
           (=) Monitoring Data
         </router-link>
@@ -23,8 +24,8 @@
     </div>
 
     <!-- Content -->
-    <div class="flex-1 p-8">
-      <div class="flex items-center justify-between mb-6">
+    <div class="app-main flex-1 min-w-0 p-8">
+      <div class="flex items-center justify-between mb-6 flex-wrap gap-2">
         <h1 class="text-2xl font-bold text-gray-800">Monitoring Data</h1>
         <span class="text-sm text-gray-500">Universitas Maritim Raja Ali Haji</span>
       </div>
@@ -42,7 +43,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
             </svg>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="flex flex-wrap items-center gap-3">
             <button @click="showAuditChain" :disabled="auditing" class="btn-secondary flex items-center space-x-2 disabled:opacity-50">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>

@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex">
     <!-- Sidebar -->
-    <div class="w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
+    <div class="app-sidebar w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
       <h1 class="text-lg font-bold text-blue-700">MENU</h1>
       <p class="text-xs text-gray-400 mt-1">Penerbit</p>
       
@@ -12,6 +12,7 @@
         <router-link to="/publisher/terbitkan" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors">
           (+) Terbitkan Sertifikat
         </router-link>
+        <router-link to="/publisher/draft" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50">(…) Draft Sertifikat</router-link>
         <router-link to="/publisher/monitoring" class="block px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors">
           (=) Monitoring Data
         </router-link>
@@ -22,8 +23,8 @@
     </div>
     
     <!-- Content -->
-    <div class="flex-1 p-8">
-      <div class="flex items-center justify-between mb-6">
+    <div class="app-main flex-1 min-w-0 p-8">
+      <div class="flex items-center justify-between mb-6 flex-wrap gap-2">
         <h1 class="text-2xl font-bold text-gray-800"> Selamat Datang !!</h1>
         <span class="text-sm text-gray-500">{{ userNama }}</span>
       </div>

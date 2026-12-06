@@ -18,6 +18,7 @@ sertifikat_bp = Blueprint('sertifikat', __name__, url_prefix='/api/sertifikat')
 REQUIRED_FIELDS = ['nama_peserta', 'nama_kegiatan', 'nama_lokasi', 'latitude', 'longitude',
                    'waktu_mulai', 'waktu_selesai']
 MAX_BATCH = 500
+MAX_DRAFT = 3   # maksimal batch draft (belum terbit) per penerbit
 
 LIST_FIELDS = ('id', 'public_id', 'batch_id', 'nama_peserta', 'nama_kegiatan', 'nama_lokasi', 'latitude',
                'longitude', 'waktu_mulai', 'waktu_selesai', 'keterangan', 'cert_hash', 'merkle_root',
@@ -82,6 +83,15 @@ def prepare_sertifikat():
                   detail={'reason': 'wallet tidak aktif di smart contract'})
         return jsonify({'success': False, 'error': 'Wallet Anda belum/tidak aktif di smart contract.'}), 403
 
+    # Batasi jumlah draft: maksimal MAX_DRAFT batch berstatus 'pending' per penerbit
+    jumlah_draft = len(current_app.supabase.table('batch_sertifikat').select('id')
+                       .eq('penerbit_id', user['id']).eq('status', 'pending').execute().data or [])
+    if jumlah_draft >= MAX_DRAFT:
+        log_audit('CERT_PREPARE', status='denied', target_type='penerbit', target_id=user['id'],
+                  detail={'reason': f'draft penuh ({jumlah_draft}/{MAX_DRAFT})'})
+        return jsonify({'success': False, 'error': f'Draft sudah penuh ({jumlah_draft}/{MAX_DRAFT}). '
+                        'Terbitkan atau hapus salah satu draft di menu Draft terlebih dahulu.'}), 409
+
     public_ids = [secrets.token_hex(16) for _ in cert_list]
     leaves = [compute_leaf_hash(c['nama_peserta'], c['nama_kegiatan'], c['nama_lokasi'], c['latitude'],
                                 c['longitude'], c.get('waktu_mulai', ''), c.get('waktu_selesai', ''),
@@ -118,6 +128,68 @@ def prepare_sertifikat():
               detail={'jumlah': len(results), 'merkle_root': merkle_root})
     return jsonify({'success': True, 'count': len(results), 'data': results, 'merkle_root': merkle_root,
                     'batch_id': batch_id, 'first_public_id': results[0]['public_id'] if results else None})
+
+
+# ============================================
+# DRAFT: daftar batch yang belum terbit (maks. MAX_DRAFT) dan hapus draft
+# ============================================
+def _root_onchain(batch_id):
+    """Merkle Root yang tersimpan di smart contract untuk batch ini ('' bila belum ada)."""
+    try:
+        _, contract = get_contract()
+        root = contract.functions.getRoot(int(batch_id)).call()
+        h = root.hex().removeprefix('0x')
+        return '' if int(h or '0', 16) == 0 else '0x' + h
+    except Exception as e:
+        print(f'getRoot gagal: {e}')
+        return None
+
+
+@sertifikat_bp.route('/draft-batch', methods=['GET'])
+@token_required(ROLE_PENERBIT)
+def get_draft_batches():
+    user = current_user()
+    sb = current_app.supabase
+    batches = sb.table('batch_sertifikat').select('*').eq('penerbit_id', user['id']) \
+        .eq('status', 'pending').order('created_at', desc=False).execute().data or []
+    hasil = []
+    for b in batches:
+        certs = sb.table('sertifikat').select(','.join(LIST_FIELDS) + ',leaf_index') \
+            .eq('batch_id', b['id']).eq('penerbit_id', user['id']).order('leaf_index').execute().data or []
+        root_chain = _root_onchain(b['id'])
+        hasil.append({
+            'batch_id': b['id'], 'merkle_root': b['merkle_root'], 'created_at': b.get('created_at'),
+            'jumlah': len(certs), 'first_public_id': certs[0]['public_id'] if certs else None,
+            # True bila transaksi simpanRoot sudah masuk blockchain tetapi konfirmasi ke server belum berhasil
+            'sudah_onchain': bool(root_chain) and root_chain.lower() == (b['merkle_root'] or '').lower(),
+            'sertifikat': [{k: c.get(k) for k in ('public_id', 'nama_peserta', 'nama_kegiatan', 'nama_lokasi',
+                                                   'waktu_mulai', 'waktu_selesai')} for c in certs],
+        })
+    return jsonify({'success': True, 'max_draft': MAX_DRAFT, 'batches': hasil})
+
+
+@sertifikat_bp.route('/draft-batch/<int:batch_id>', methods=['DELETE'])
+@token_required(ROLE_PENERBIT)
+def hapus_draft_batch(batch_id):
+    user = current_user()
+    sb = current_app.supabase
+    batch = sb.table('batch_sertifikat').select('*').eq('id', batch_id).execute().data
+    if not batch or batch[0].get('penerbit_id') != user['id'] or batch[0].get('status') != 'pending':
+        log_audit('CERT_DRAFT_DELETE', status='denied', target_type='batch', target_id=batch_id,
+                  detail={'reason': 'bukan draft milik penerbit ini'})
+        return jsonify({'success': False, 'error': 'Draft tidak ditemukan atau bukan milik Anda.'}), 404
+    root_chain = _root_onchain(batch_id)
+    if root_chain is None:
+        return jsonify({'success': False, 'error': 'Tidak dapat memeriksa blockchain. Coba lagi.'}), 503
+    if root_chain:
+        return jsonify({'success': False, 'error': 'Merkle Root batch ini sudah tercatat di blockchain, '
+                        'jadi tidak boleh dihapus. Lakukan konfirmasi dengan TX hash-nya.'}), 409
+    hapus = sb.table('sertifikat').delete().eq('batch_id', batch_id).eq('penerbit_id', user['id']) \
+        .eq('status', 'draft').execute().data or []
+    sb.table('batch_sertifikat').delete().eq('id', batch_id).execute()
+    log_audit('CERT_DRAFT_DELETE', target_type='batch', target_id=batch_id,
+              detail={'jumlah': len(hapus), 'merkle_root': batch[0].get('merkle_root')})
+    return jsonify({'success': True, 'message': f'Draft batch {batch_id} ({len(hapus)} sertifikat) dihapus.'})
 
 
 # ============================================

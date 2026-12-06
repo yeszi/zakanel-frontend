@@ -57,3 +57,70 @@
     @apply px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full;
   }
 }
+/* =========================================================
+   MODE MOBILE (layar < 768px)
+   - Sidebar berubah jadi drawer yang muncul dari kiri
+   - Konten utama full-width dengan padding lebih kecil
+   - Tabel bisa digeser ke samping, modal muat di layar HP
+   ========================================================= */
+.mobile-topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3.5rem;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: 0 .75rem;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.mobile-burger {
+  width: 2.5rem; height: 2.5rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .5rem; color: #1d4ed8;
+}
+.mobile-burger:active { background: #eff6ff; }
+.mobile-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.4);
+  z-index: 40;
+}
+
+@media (max-width: 767px) {
+  .app-sidebar {
+    position: fixed;
+    top: 3.5rem; bottom: 0; left: 0;
+    min-height: 0 !important;
+    z-index: 45;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    transition: transform .2s ease-out;
+  }
+  html.nav-open .app-sidebar {
+    transform: translateX(0);
+    box-shadow: 4px 0 16px rgba(0,0,0,.15);
+  }
+  html.nav-open body { overflow: hidden; }
+
+  .app-main {
+    padding: 1rem !important;
+    padding-top: 4.5rem !important; /* ruang untuk topbar */
+    width: 100%;
+  }
+  .app-main h1.text-2xl { font-size: 1.25rem; line-height: 1.75rem; }
+  .app-main .card { padding: 1rem; }
+
+  /* tabel: geser horizontal, teks tidak terpotong aneh */
+  .app-main table { min-width: 560px; }
+  .app-main th, .app-main td { white-space: nowrap; }
+
+  /* tombol & input lebih mudah disentuh */
+  .btn-primary, .btn-secondary, .btn-success, .btn-danger { min-height: 2.5rem; }
+  input, select, textarea { font-size: 16px; } /* cegah auto-zoom iOS */
+
+  /* modal: isi hampir penuh layar, bisa di-scroll */
+  .fixed.inset-0 > .bg-white { max-height: 92vh; overflow-y: auto; padding: 1rem; }
+}

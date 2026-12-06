@@ -1,0 +1,28 @@
+CORS origins diizinkan: ['http://localhost:5173', 'http://localhost:3000', 'https://zakanel-frontend.pages.dev'] ^https://([a-z0-9-]+\.)?zakanel-frontend\.pages\.dev$
+Batch 1795373859964: 56 sertifikat. Cadangan: /tmp/cadangan_sertifikat.json
+Sebelum uji: valid 56/56
+  5/56 sertifikat
+  10/56 sertifikat
+  15/56 sertifikat
+  20/56 sertifikat
+  25/56 sertifikat
+  30/56 sertifikat
+  35/56 sertifikat
+  40/56 sertifikat
+  45/56 sertifikat
+  50/56 sertifikat
+  55/56 sertifikat
+
+=== HASIL ===
+Variabel | Terdeteksi | % | Rata2 bit berubah | Min-Maks
+nama_kegiatan | 56/56 | 100% | 129.68 | 112-145
+nama_lokasi | 56/56 | 100% | 126.96 | 103-148
+latitude | 56/56 | 100% | 130.23 | 117-147
+longitude | 56/56 | 100% | 128.09 | 106-150
+waktu_mulai | 56/56 | 100% | 129.54 | 113-152
+waktu_selesai | 56/56 | 100% | 129.05 | 113-155
+keterangan | 56/56 | 100% | 125.95 | 103-140
+nama_peserta | 56/56 | 100% | 127.30 | 113-144
+TOTAL | 448/448 | 100% | 128.35 (50.14%) | 103-155
+Latensi verify saat dimanipulasi: rata2 1078 ms (n=448)
+Setelah pemulihan: valid 56/56

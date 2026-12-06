@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex">
     <!-- Sidebar -->
-    <div class="w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
+    <div class="app-sidebar w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
       <h1 class="text-lg font-bold text-blue-700">MENU</h1>
       <p class="text-xs text-gray-400 mt-1">Admin</p>
       
@@ -16,7 +16,7 @@
     </div>
     
     <!-- Content -->
-    <div class="flex-1 p-8">
+    <div class="app-main flex-1 min-w-0 p-8">
       <h1 class="text-2xl font-bold text-gray-800 mb-6">Tambahkan Penerbit</h1>
       <h1 class="text-2xl font-bold text-gray-800 mb-6"> Universitas Maritim Raja Ali Haji</h1>
 

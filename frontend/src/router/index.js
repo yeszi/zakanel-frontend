@@ -9,6 +9,7 @@ import MonitoringData from '../views/MonitoringData.vue'
 import VerifikasiValid from '../views/VerifikasiValid.vue'
 import VerifikasiInvalid from '../views/VerifikasiInvalid.vue'
 import AuditLog from '../views/AuditLog.vue'
+import DraftSertifikat from '../views/DraftSertifikat.vue'
 import { isTokenValid } from '../store/auth'
 
 const routes = [
@@ -52,6 +53,12 @@ const routes = [
     path: '/publisher/terbitkan',
     name: 'TerbitkanSertifikat',
     component: TerbitkanSertifikat,
+    meta: { requiresAuth: true, role: 'penerbit' }
+  },
+  {
+    path: '/publisher/draft',
+    name: 'DraftSertifikat',
+    component: DraftSertifikat,
     meta: { requiresAuth: true, role: 'penerbit' }
   },
   {

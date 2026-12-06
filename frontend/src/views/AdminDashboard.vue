@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex">
-    <div class="w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
+    <div class="app-sidebar w-64 bg-white border-r border-gray-200 p-4 min-h-screen flex flex-col">
       <h1 class="text-lg font-bold text-blue-700">MENU</h1>
       <p class="text-xs text-gray-400 mt-1">Admin</p>
       <nav class="mt-8 space-y-2 flex-1">
@@ -12,8 +12,8 @@
       <button @click="logout" class="block w-full text-left px-3 py-2 rounded-lg text-red-600 hover:bg-red-50 transition-colors">Logout</button>
     </div>
     
-    <div class="flex-1 p-8">
-      <div class="flex items-center justify-between mb-6">
+    <div class="app-main flex-1 min-w-0 p-8">
+      <div class="flex items-center justify-between mb-6 flex-wrap gap-2">
         <h1 class="text-2xl font-bold text-gray-800">Selamat Datang!!</h1>
         <span class="text-sm text-gray-500">{{ userNama }}</span>
       </div>
