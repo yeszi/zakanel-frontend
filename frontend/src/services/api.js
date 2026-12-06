@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-let baseURL = import.meta.env.VITE_API_BASE_URL || 'https://grad-championships-tourism-concrete.trycloudflare.com'
+let baseURL = import.meta.env.VITE_API_BASE_URL || 'https://blend-contributing-holdings-lows.trycloudflare.com'
 if (baseURL.endsWith('/')) baseURL = baseURL.slice(0, -1)
 
 const api = axios.create({
