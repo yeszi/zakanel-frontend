@@ -154,7 +154,7 @@ def get_draft_batches():
         .eq('status', 'pending').order('created_at', desc=False).execute().data or []
     hasil = []
     for b in batches:
-        certs = sb.table('sertifikat').select(','.join(LIST_FIELDS) + ',leaf_index') \
+        certs = sb.table('sertifikat').select('public_id,nama_peserta,nama_kegiatan,nama_lokasi,waktu_mulai,waktu_selesai,leaf_index') \
             .eq('batch_id', b['id']).eq('penerbit_id', user['id']).order('leaf_index').execute().data or []
         root_chain = _root_onchain(b['id'])
         hasil.append({

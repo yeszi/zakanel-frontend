@@ -26,7 +26,7 @@ def create_app():
 
     # === KONEKSI ===
     app.supabase = create_client(app.config['SUPABASE_URL'], app.config['SUPABASE_SERVICE_KEY'])
-    app.w3 = Web3(Web3.HTTPProvider(app.config['SEPOLIA_RPC_URL']))
+    app.w3 = Web3(Web3.HTTPProvider(app.config['SEPOLIA_RPC_URL'], request_kwargs={'timeout': 10}))
     app.contract_address = Web3.to_checksum_address(app.config['CONTRACT_ADDRESS'])
 
     # === BLUEPRINTS ===
