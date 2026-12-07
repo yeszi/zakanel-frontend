@@ -4,7 +4,6 @@ import base64
 import io
 import json
 import secrets
-
 import qrcode
 
 from app.utils.auth_helper import token_required, current_user, ROLE_ADMIN, ROLE_PENERBIT
@@ -133,6 +132,10 @@ def prepare_sertifikat():
 # ============================================
 # DRAFT: daftar batch yang belum terbit (maks. MAX_DRAFT) dan hapus draft
 # ============================================
+DRAFT_FIELDS = ('public_id,nama_peserta,nama_kegiatan,nama_lokasi,latitude,longitude,'
+                'waktu_mulai,waktu_selesai,keterangan')
+
+
 def _root_onchain(batch_id):
     """Merkle Root yang tersimpan di smart contract untuk batch ini ('' bila belum ada)."""
     try:
@@ -154,7 +157,7 @@ def get_draft_batches():
         .eq('status', 'pending').order('created_at', desc=False).execute().data or []
     hasil = []
     for b in batches:
-        certs = sb.table('sertifikat').select('public_id,nama_peserta,nama_kegiatan,nama_lokasi,waktu_mulai,waktu_selesai,leaf_index') \
+        certs = sb.table('sertifikat').select(DRAFT_FIELDS + ',leaf_index') \
             .eq('batch_id', b['id']).eq('penerbit_id', user['id']).order('leaf_index').execute().data or []
         root_chain = _root_onchain(b['id'])
         hasil.append({
@@ -162,8 +165,7 @@ def get_draft_batches():
             'jumlah': len(certs), 'first_public_id': certs[0]['public_id'] if certs else None,
             # True bila transaksi simpanRoot sudah masuk blockchain tetapi konfirmasi ke server belum berhasil
             'sudah_onchain': bool(root_chain) and root_chain.lower() == (b['merkle_root'] or '').lower(),
-            'sertifikat': [{k: c.get(k) for k in ('public_id', 'nama_peserta', 'nama_kegiatan', 'nama_lokasi',
-                                                   'waktu_mulai', 'waktu_selesai')} for c in certs],
+            'sertifikat': [{k: c.get(k) for k in DRAFT_FIELDS.split(',')} for c in certs],
         })
     return jsonify({'success': True, 'max_draft': MAX_DRAFT, 'batches': hasil})
 
@@ -190,6 +192,88 @@ def hapus_draft_batch(batch_id):
     log_audit('CERT_DRAFT_DELETE', target_type='batch', target_id=batch_id,
               detail={'jumlah': len(hapus), 'merkle_root': batch[0].get('merkle_root')})
     return jsonify({'success': True, 'message': f'Draft batch {batch_id} ({len(hapus)} sertifikat) dihapus.'})
+
+
+@sertifikat_bp.route('/draft-batch/<int:batch_id>', methods=['PUT'])
+@token_required(ROLE_PENERBIT)
+def edit_draft_batch(batch_id):
+    """Ubah isi draft: hitung ulang leaf hash, Merkle Tree, Merkle Root, dan Merkle Proof (tanpa gas)."""
+    user = current_user()
+    sb = current_app.supabase
+    data = request.get_json(silent=True) or {}
+    cert_list = data.get('sertifikat_list') or []
+
+    batch = sb.table('batch_sertifikat').select('*').eq('id', batch_id).execute().data
+    if not batch or batch[0].get('penerbit_id') != user['id'] or batch[0].get('status') != 'pending':
+        log_audit('CERT_DRAFT_EDIT', status='denied', target_type='batch', target_id=batch_id,
+                  detail={'reason': 'bukan draft milik penerbit ini'})
+        return jsonify({'success': False, 'error': 'Draft tidak ditemukan atau bukan milik Anda.'}), 404
+    if not cert_list:
+        return jsonify({'success': False, 'error': 'Draft harus berisi minimal 1 sertifikat. '
+                        'Gunakan Hapus Draft untuk menghapus seluruh batch.'}), 400
+    if len(cert_list) > MAX_BATCH:
+        return jsonify({'success': False, 'error': f'Maksimal {MAX_BATCH} sertifikat per batch'}), 400
+    for cert in cert_list:
+        for field in REQUIRED_FIELDS:
+            if cert.get(field) in (None, ''):
+                return jsonify({'success': False, 'error': f'Field {field} wajib diisi'}), 400
+
+    # Draft yang Merkle Root-nya sudah tercatat on-chain tidak boleh diubah lagi
+    root_chain = _root_onchain(batch_id)
+    if root_chain is None:
+        return jsonify({'success': False, 'error': 'Tidak dapat memeriksa blockchain. Coba lagi.'}), 503
+    if root_chain:
+        log_audit('CERT_DRAFT_EDIT', status='denied', target_type='batch', target_id=batch_id,
+                  detail={'reason': 'merkle root sudah on-chain'})
+        return jsonify({'success': False, 'error': 'Merkle Root batch ini sudah tercatat di blockchain, '
+                        'jadi draft tidak boleh diubah.'}), 409
+
+    lama = sb.table('sertifikat').select('public_id').eq('batch_id', batch_id) \
+        .eq('penerbit_id', user['id']).eq('status', 'draft').execute().data or []
+    id_lama = {str(r['public_id']).replace('-', '').lower() for r in lama}   # kolom uuid dikembalikan dengan tanda '-'
+
+    # public_id lama dipertahankan agar ID sertifikat tidak berubah; baris baru mendapat ID baru
+    public_ids = []
+    for c in cert_list:
+        pid = (c.get('public_id') or '').replace('-', '').lower()
+        public_ids.append(pid if pid in id_lama and pid not in public_ids else secrets.token_hex(16))
+
+    leaves = [compute_leaf_hash(c['nama_peserta'], c['nama_kegiatan'], c['nama_lokasi'], c['latitude'],
+                                c['longitude'], c.get('waktu_mulai', ''), c.get('waktu_selesai', ''),
+                                c.get('keterangan', ''), public_ids[i]) for i, c in enumerate(cert_list)]
+    root_bytes, all_proofs = build_merkle_tree(leaves)
+    merkle_root = '0x' + root_bytes.hex()
+
+    diubah, ditambah = 0, 0
+    for idx, c in enumerate(cert_list):
+        row = {
+            'batch_id': batch_id, 'leaf_index': idx,
+            'nama_peserta': c['nama_peserta'], 'nama_kegiatan': c['nama_kegiatan'], 'nama_lokasi': c['nama_lokasi'],
+            'latitude': fmt_coord(c['latitude']), 'longitude': fmt_coord(c['longitude']),
+            'waktu_mulai': c.get('waktu_mulai', ''), 'waktu_selesai': c.get('waktu_selesai', ''),
+            'keterangan': c.get('keterangan', ''), 'cert_hash': leaves[idx].hex(), 'merkle_root': merkle_root,
+            'merkle_proof': encode_proof_for_db(all_proofs[idx]), 'tx_hash': None,
+            'verify_url': f"{_base_url()}/verifikasi/valid?id={public_ids[idx]}",
+            'penerbit_id': user['id'], 'status': 'draft',
+        }
+        if public_ids[idx] in id_lama:
+            sb.table('sertifikat').update(row).eq('public_id', public_ids[idx]).execute()
+            diubah += 1
+        else:
+            sb.table('sertifikat').insert({**row, 'public_id': public_ids[idx]}).execute()
+            ditambah += 1
+    dihapus = [pid for pid in id_lama if pid not in public_ids]
+    for pid in dihapus:
+        sb.table('sertifikat').delete().eq('public_id', pid).eq('status', 'draft').execute()
+
+    root_lama = batch[0].get('merkle_root')
+    sb.table('batch_sertifikat').update({'merkle_root': merkle_root}).eq('id', batch_id).execute()
+    log_audit('CERT_DRAFT_EDIT', target_type='batch', target_id=batch_id,
+              detail={'merkle_root_lama': root_lama, 'merkle_root_baru': merkle_root, 'jumlah': len(cert_list),
+                      'diubah': diubah, 'ditambah': ditambah, 'dihapus': len(dihapus)})
+    return jsonify({'success': True, 'merkle_root': merkle_root, 'jumlah': len(cert_list),
+                    'message': f'Draft batch {batch_id} diperbarui: {diubah} diubah, {ditambah} ditambah, '
+                               f'{len(dihapus)} dihapus. Merkle Root dihitung ulang.'})
 
 
 # ============================================
@@ -317,7 +401,7 @@ def fix_proof(batch_id):
     root_bytes, proofs = build_merkle_tree(leaves)
     for i, c in enumerate(certs):
         sb.table('sertifikat').update({'merkle_proof': encode_proof_for_db(proofs[i]),
-                                       'cert_hash': leaves[i].hex()}).eq('id', c['id']).execute()
+                                       'cert_hash': leaves[i].hex()}).eq('public_id', c['public_id']).execute()
     log_audit('PROOF_REBUILD', target_type='batch', target_id=batch_id,
               detail={'jumlah': len(certs), 'root_hasil': '0x' + root_bytes.hex()})
     return jsonify({'success': True, 'merkle_root': '0x' + root_bytes.hex(), 'jumlah': len(certs)})
