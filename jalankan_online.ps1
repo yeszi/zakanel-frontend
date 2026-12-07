@@ -13,7 +13,7 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $projectPages = 'zakanel-frontend'
-$branchProduksi = 'main'      # cabang produksi Cloudflare Pages (lihat Settings > Builds & deployments)
+$branchProduksi = 'portofolio-grayesi-backend'   # cabang PRODUKSI Cloudflare Pages (alamat utama zakanel-frontend.pages.dev)
 
 function Langkah($teks) { Write-Host "`n=== $teks ===" -ForegroundColor Cyan }
 
