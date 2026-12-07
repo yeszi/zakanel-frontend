@@ -122,7 +122,7 @@ const chain = ref(null)
 const filter = reactive({ action: '', status: '', limit: 100 })
 const actions = ['LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'LOGOUT', 'ACCESS_DENIED',
   'PENERBIT_ADD', 'PENERBIT_REVOKE', 'PENERBIT_ACTIVATE', 'CERT_PREPARE', 'CERT_PUBLISH',
-  'CERT_DRAFT_DELETE', 'CERT_VERIFY', 'PROOF_REBUILD', 'AUDIT_VERIFY', 'ADMIN_BOOTSTRAP']
+  'CERT_DRAFT_DELETE', 'CERT_DRAFT_EDIT', 'CERT_VERIFY', 'PROOF_REBUILD', 'AUDIT_VERIFY', 'ADMIN_BOOTSTRAP']
 
 const load = async () => {
   loading.value = true

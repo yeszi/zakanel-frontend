@@ -89,10 +89,54 @@
 
           <!-- aksi -->
           <div v-if="!b.sudah_onchain" class="flex flex-wrap gap-2 mt-4">
-            <button @click="terbitkan(b)" :disabled="!!proses || !isConnected" class="btn-success px-4 py-2 disabled:opacity-50">
+            <button @click="terbitkan(b)" :disabled="!!proses || !isConnected || !!edit[b.batch_id]" class="btn-success px-4 py-2 disabled:opacity-50">
               {{ proses === b.batch_id ? '⏳ Menunggu MetaMask...' : '📤 Terbitkan ke Blockchain' }}
             </button>
+            <button @click="mulaiEdit(b)" :disabled="!!proses || !!edit[b.batch_id]" class="btn-primary px-4 py-2 disabled:opacity-50">✏️ Edit Draft</button>
             <button @click="hapus(b)" :disabled="!!proses" class="btn-danger px-4 py-2 disabled:opacity-50">🗑 Hapus Draft</button>
+          </div>
+
+          <!-- form edit draft -->
+          <div v-if="edit[b.batch_id]" class="mt-4 p-4 rounded-lg border border-blue-200 bg-blue-50">
+            <p class="font-semibold text-blue-800">✏️ Edit Draft Batch {{ b.batch_id }}</p>
+            <p class="text-xs text-gray-600 mt-1 mb-3">
+              Setelah disimpan, leaf hash, Merkle Tree, Merkle Root, dan Merkle Proof dihitung ulang.
+              Belum ada transaksi blockchain, jadi tidak memakai gas.
+            </p>
+            <div v-for="(c, k) in edit[b.batch_id]" :key="c._key" class="mb-3 p-3 bg-white rounded-lg border">
+              <div class="flex items-center justify-between mb-2">
+                <p class="text-sm font-semibold text-gray-700">Peserta {{ k + 1 }}
+                  <span v-if="!c.public_id" class="ml-1 text-xs text-green-700">(baru)</span></p>
+                <button @click="edit[b.batch_id].splice(k, 1)" class="text-sm text-red-600 hover:underline">Hapus baris</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="text-xs text-gray-500">Nama Peserta
+                  <input v-model="c.nama_peserta" class="form-input w-full" /></label>
+                <label class="text-xs text-gray-500">Nama Kegiatan
+                  <input v-model="c.nama_kegiatan" class="form-input w-full" /></label>
+                <label class="text-xs text-gray-500">Lokasi
+                  <input v-model="c.nama_lokasi" class="form-input w-full" /></label>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="text-xs text-gray-500">Latitude
+                    <input v-model="c.latitude" type="number" step="0.0000001" class="form-input w-full" /></label>
+                  <label class="text-xs text-gray-500">Longitude
+                    <input v-model="c.longitude" type="number" step="0.0000001" class="form-input w-full" /></label>
+                </div>
+                <label class="text-xs text-gray-500">Waktu Mulai
+                  <input v-model="c.waktu_mulai" type="datetime-local" class="form-input w-full" /></label>
+                <label class="text-xs text-gray-500">Waktu Selesai
+                  <input v-model="c.waktu_selesai" type="datetime-local" class="form-input w-full" /></label>
+                <label class="text-xs text-gray-500 sm:col-span-2">Keterangan
+                  <textarea v-model="c.keterangan" rows="2" class="form-input w-full"></textarea></label>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button @click="tambahBaris(b)" class="px-4 py-2 rounded-lg border border-blue-300 text-blue-700 bg-white hover:bg-blue-100 text-sm">+ Tambah Peserta</button>
+              <button @click="simpanEdit(b)" :disabled="!!proses" class="btn-success px-4 py-2 disabled:opacity-50">
+                {{ proses === b.batch_id ? '⏳ Menyimpan...' : '💾 Simpan Perubahan' }}
+              </button>
+              <button @click="batalEdit(b)" :disabled="!!proses" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:opacity-50">Batal</button>
+            </div>
           </div>
           <div v-else class="mt-4">
             <p class="text-sm text-gray-600 mb-2">
@@ -211,6 +255,59 @@ const hapus = async (b) => {
     alert('✅ ' + res.data.message)
   } catch (e) {
     alert('❌ ' + (e.response?.data?.error || e.message))
+  }
+  proses.value = null
+  await load()
+}
+
+// ===== Edit draft =====
+const edit = reactive({})          // batch_id -> salinan daftar peserta yang sedang diedit
+let kunci = 0
+const keInput = (v) => (v ? String(v).replace(' ', 'T').slice(0, 16) : '')   // format datetime-local
+
+const mulaiEdit = (b) => {
+  edit[b.batch_id] = b.sertifikat.map(c => ({
+    _key: ++kunci, public_id: c.public_id,
+    nama_peserta: c.nama_peserta || '', nama_kegiatan: c.nama_kegiatan || '', nama_lokasi: c.nama_lokasi || '',
+    latitude: c.latitude ?? '', longitude: c.longitude ?? '',
+    waktu_mulai: keInput(c.waktu_mulai), waktu_selesai: keInput(c.waktu_selesai), keterangan: c.keterangan || '',
+  }))
+  terbuka[b.batch_id] = false
+}
+
+const tambahBaris = (b) => {
+  const acuan = edit[b.batch_id][0] || {}
+  edit[b.batch_id].push({
+    _key: ++kunci, public_id: null, nama_peserta: '',
+    nama_kegiatan: acuan.nama_kegiatan || '', nama_lokasi: acuan.nama_lokasi || '',
+    latitude: acuan.latitude ?? '', longitude: acuan.longitude ?? '',
+    waktu_mulai: acuan.waktu_mulai || '', waktu_selesai: acuan.waktu_selesai || '', keterangan: '',
+  })
+}
+
+const batalEdit = (b) => { delete edit[b.batch_id] }
+
+const simpanEdit = async (b) => {
+  const daftar = edit[b.batch_id] || []
+  if (daftar.length === 0) { alert('⚠️ Draft harus berisi minimal 1 peserta. Gunakan Hapus Draft untuk menghapus seluruh batch.'); return }
+  const wajib = { nama_peserta: 'Nama Peserta', nama_kegiatan: 'Nama Kegiatan', nama_lokasi: 'Lokasi', latitude: 'Latitude',
+                  longitude: 'Longitude', waktu_mulai: 'Waktu Mulai', waktu_selesai: 'Waktu Selesai' }
+  for (const [i, c] of daftar.entries()) {
+    for (const [k, label] of Object.entries(wajib)) {
+      if (c[k] === '' || c[k] === null || c[k] === undefined) { alert(`❌ Peserta ${i + 1}: ${label} wajib diisi.`); return }
+    }
+  }
+  if (!confirm(`💾 Simpan perubahan draft batch ${b.batch_id} (${daftar.length} peserta)?\n\nMerkle Root akan dihitung ulang.`)) return
+  proses.value = b.batch_id
+  try {
+    const sertifikat_list = daftar.map(({ _key, ...c }) => ({
+      ...c, latitude: parseFloat(c.latitude), longitude: parseFloat(c.longitude),
+    }))
+    const res = await api.put(`/sertifikat/draft-batch/${b.batch_id}`, { sertifikat_list })
+    alert('✅ ' + res.data.message)
+    delete edit[b.batch_id]
+  } catch (e) {
+    alert('❌ Gagal menyimpan perubahan: ' + (e.response?.data?.error || e.message))
   }
   proses.value = null
   await load()
