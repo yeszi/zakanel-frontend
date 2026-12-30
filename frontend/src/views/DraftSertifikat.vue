@@ -18,6 +18,9 @@
       <div class="flex items-center justify-between mb-6 flex-wrap gap-2">
         <div>
           <h1 class="text-2xl font-bold text-gray-800">Draft Sertifikat</h1>
+          <p class="text-sm text-gray-500 mt-1">
+            Batch yang sudah di-<em>hash</em> dan memiliki Merkle Root, tetapi belum dicatat di blockchain.
+          </p>
         </div>
         <span class="px-3 py-1 rounded-full text-sm font-semibold"
               :class="batches.length >= maxDraft ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'">
@@ -87,29 +90,24 @@
           <!-- aksi -->
           <div v-if="!b.sudah_onchain" class="flex flex-wrap gap-2 mt-4">
             <button @click="terbitkan(b)" :disabled="!!proses || !isConnected || !!edit[b.batch_id]" class="btn-success px-4 py-2 disabled:opacity-50">
-              {{ proses === b.batch_id ? '⏳ Menunggu MetaMask...' : 'Terbitkan' }}
+              {{ proses === b.batch_id ? '⏳ Menunggu MetaMask...' : '📤 Terbitkan ke Blockchain' }}
             </button>
-            <button @click="mulaiEdit(b)" :disabled="!!proses || !!edit[b.batch_id]" class="btn-primary px-4 py-2 disabled:opacity-50"> Edit</button>
-            <button @click="hapus(b)" :disabled="!!proses" class="btn-danger px-4 py-2 disabled:opacity-50"> Hapus </button>
-          </div>
-
-          <div v-else class="mt-4">
-            <div class="flex flex-wrap gap-2">
-              <input v-model="txInput[b.batch_id]" placeholder="Tempel TX hash (0x...)" class="form-input flex-1 min-w-0 font-mono text-sm" />
-              <button @click="konfirmasi(b, txInput[b.batch_id])" :disabled="!!proses" class="btn-primary px-4 py-2 disabled:opacity-50">
-                {{ proses === b.batch_id ? '⏳ Memeriksa...' : 'Konfirmasi' }}
-              </button>
-            </div>
+            <button @click="mulaiEdit(b)" :disabled="!!proses || !!edit[b.batch_id]" class="btn-primary px-4 py-2 disabled:opacity-50">✏️ Edit Draft</button>
+            <button @click="hapus(b)" :disabled="!!proses" class="btn-danger px-4 py-2 disabled:opacity-50">🗑 Hapus Draft</button>
           </div>
 
           <!-- form edit draft -->
           <div v-if="edit[b.batch_id]" class="mt-4 p-4 rounded-lg border border-blue-200 bg-blue-50">
-            <p class="font-semibold text-blue-800"> Edit Batch {{ b.batch_id }}</p>
+            <p class="font-semibold text-blue-800">✏️ Edit Draft Batch {{ b.batch_id }}</p>
+            <p class="text-xs text-gray-600 mt-1 mb-3">
+              Setelah disimpan, leaf hash, Merkle Tree, Merkle Root, dan Merkle Proof dihitung ulang.
+              Belum ada transaksi blockchain, jadi tidak memakai gas.
+            </p>
             <div v-for="(c, k) in edit[b.batch_id]" :key="c._key" class="mb-3 p-3 bg-white rounded-lg border">
               <div class="flex items-center justify-between mb-2">
                 <p class="text-sm font-semibold text-gray-700">Peserta {{ k + 1 }}
                   <span v-if="!c.public_id" class="ml-1 text-xs text-green-700">(baru)</span></p>
-                <button @click="edit[b.batch_id].splice(k, 1)" class="text-sm text-red-600 hover:underline">Hapus </button>
+                <button @click="edit[b.batch_id].splice(k, 1)" class="text-sm text-red-600 hover:underline">Hapus baris</button>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label class="text-xs text-gray-500">Nama Peserta
@@ -135,9 +133,21 @@
             <div class="flex flex-wrap gap-2">
               <button @click="tambahBaris(b)" class="px-4 py-2 rounded-lg border border-blue-300 text-blue-700 bg-white hover:bg-blue-100 text-sm">+ Tambah Peserta</button>
               <button @click="simpanEdit(b)" :disabled="!!proses" class="btn-success px-4 py-2 disabled:opacity-50">
-                {{ proses === b.batch_id ? '⏳ Menyimpan...' : 'Simpan' }}
+                {{ proses === b.batch_id ? '⏳ Menyimpan...' : '💾 Simpan Perubahan' }}
               </button>
               <button @click="batalEdit(b)" :disabled="!!proses" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:opacity-50">Batal</button>
+            </div>
+          </div>
+          <div v-else class="mt-4">
+            <p class="text-sm text-gray-600 mb-2">
+              Transaksi <code>simpanRoot</code> untuk batch ini sudah tercatat, tetapi server belum menerima konfirmasinya.
+              Tempel TX hash transaksi tersebut (lihat riwayat aktivitas MetaMask atau Etherscan).
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <input v-model="txInput[b.batch_id]" placeholder="0x..." class="form-input flex-1 min-w-0 font-mono text-sm" />
+              <button @click="konfirmasi(b, txInput[b.batch_id])" :disabled="!!proses" class="btn-primary px-4 py-2 disabled:opacity-50">
+                {{ proses === b.batch_id ? '⏳ Memeriksa...' : 'Konfirmasi' }}
+              </button>
             </div>
           </div>
         </div>
@@ -287,7 +297,7 @@ const simpanEdit = async (b) => {
       if (c[k] === '' || c[k] === null || c[k] === undefined) { alert(`❌ Peserta ${i + 1}: ${label} wajib diisi.`); return }
     }
   }
-  if (!confirm(`💾 Simpan perubahan draft batch ${b.batch_id} (${daftar.length} peserta)?`)) return
+  if (!confirm(`💾 Simpan perubahan draft batch ${b.batch_id} (${daftar.length} peserta)?\n\nMerkle Root akan dihitung ulang.`)) return
   proses.value = b.batch_id
   try {
     const sertifikat_list = daftar.map(({ _key, ...c }) => ({

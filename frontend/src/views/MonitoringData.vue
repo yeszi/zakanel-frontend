@@ -170,13 +170,17 @@
           </div>
 
           <div class="bg-gray-50 rounded-lg p-4 space-y-3">
-            <div class="flex justify-between gap-4 py-2 border-b border-gray-200">
-              <span class="text-sm text-gray-500 shrink-0">ID Sertifikat</span>
-              <span class="text-xs font-mono text-gray-800 break-all text-right">{{ detailData.public_id || '-' }}</span>
+            <div class="flex justify-between py-2 border-b border-gray-200">
+              <span class="text-sm text-gray-500">ID Sertifikat</span>
+              <span class="text-sm font-medium text-gray-800">{{ detailData.id || '-' }}</span>
             </div>
             <div class="flex justify-between py-2 border-b border-gray-200">
               <span class="text-sm text-gray-500">Batch ID</span>
               <span class="text-sm font-medium text-gray-800">{{ detailData.batch_id || '-' }}</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-gray-200">
+              <span class="text-sm text-gray-500">Public ID</span>
+              <span class="text-xs font-mono text-gray-800 break-all">{{ detailData.public_id || '-' }}</span>
             </div>
             <div class="flex justify-between py-2 border-b border-gray-200">
               <span class="text-sm text-gray-500">Nama Peserta</span>
@@ -196,11 +200,11 @@
             </div>
             <div class="flex justify-between py-2 border-b border-gray-200">
               <span class="text-sm text-gray-500">Waktu Mulai</span>
-              <span class="text-sm font-medium text-gray-800">{{ formatDate(detailData.waktu_mulai) }}</span>
+              <span class="text-sm font-medium text-gray-800">{{ detailData.waktu_mulai || '-' }}</span>
             </div>
             <div class="flex justify-between py-2 border-b border-gray-200">
               <span class="text-sm text-gray-500">Waktu Selesai</span>
-              <span class="text-sm font-medium text-gray-800">{{ formatDate(detailData.waktu_selesai) }}</span>
+              <span class="text-sm font-medium text-gray-800">{{ detailData.waktu_selesai || '-' }}</span>
             </div>
             <div class="flex justify-between py-2 border-b border-gray-200">
               <span class="text-sm text-gray-500">Cert Hash</span>

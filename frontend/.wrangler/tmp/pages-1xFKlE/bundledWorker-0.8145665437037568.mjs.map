@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "sources": ["../../../dist/_worker.js"],
+  "sourceRoot": "C:\\zakanel-frontend\\frontend\\.wrangler\\tmp\\pages-1xFKlE\\bundledWorker-0.8145665437037568.mjs",
+  "sourcesContent": ["// Dibuat otomatis oleh jalankan_online.ps1. Jangan diedit.\r\n// Meneruskan /api/* ke backend lewat Cloudflare Tunnel, sehingga browser hanya menghubungi pages.dev.\r\nconst BACKEND = 'https://amounts-leonard-patient-scores.trycloudflare.com';\r\n\r\nexport default {\r\n  async fetch(request, env) {\r\n    const url = new URL(request.url);\r\n    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);\r\n    const kirim = new Request(BACKEND + url.pathname + url.search, request);\r\n    kirim.headers.set('X-Forwarded-For', request.headers.get('CF-Connecting-IP') || '');\r\n    try {\r\n      const jawab = await fetch(kirim);\r\n      if (jawab.status < 520) return jawab;\r\n    } catch (e) { /* tunnel tidak terjangkau */ }\r\n    const pesan = 'Server sedang offline. Coba lagi nanti.';\r\n    return Response.json({ success: false, valid: false, error: pesan, message: pesan }, { status: 503 });\r\n  },\r\n};"],
+  "mappings": ";AAEA,IAAM,UAAU;AAEhB,IAAO,iBAAQ;AAAA,EACb,MAAM,MAAM,SAAS,KAAK;AACxB,UAAM,MAAM,IAAI,IAAI,QAAQ,GAAG;AAC/B,QAAI,CAAC,IAAI,SAAS,WAAW,OAAO,EAAG,QAAO,IAAI,OAAO,MAAM,OAAO;AACtE,UAAM,QAAQ,IAAI,QAAQ,UAAU,IAAI,WAAW,IAAI,QAAQ,OAAO;AACtE,UAAM,QAAQ,IAAI,mBAAmB,QAAQ,QAAQ,IAAI,kBAAkB,KAAK,EAAE;AAClF,QAAI;AACF,YAAM,QAAQ,MAAM,MAAM,KAAK;AAC/B,UAAI,MAAM,SAAS,IAAK,QAAO;AAAA,IACjC,SAAS,GAAG;AAAA,IAAgC;AAC5C,UAAM,QAAQ;AACd,WAAO,SAAS,KAAK,EAAE,SAAS,OAAO,OAAO,OAAO,OAAO,OAAO,SAAS,MAAM,GAAG,EAAE,QAAQ,IAAI,CAAC;AAAA,EACtG;AACF;",
+  "names": []
+}

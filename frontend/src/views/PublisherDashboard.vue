@@ -30,11 +30,23 @@
       </div>
       
       <!-- 🔥 STATISTIK DINAMIS -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <div class="card">
           <p class="text-sm text-gray-500 font-medium">Total Data Terbitan</p>
           <h2 class="text-3xl font-bold text-gray-800 mt-1">{{ totalSertifikat }}</h2>
           <p class="text-xs text-gray-400 mt-2">Sertifikat </p>
+        </div>
+        <div class="card">
+          <p class="text-sm text-gray-500 font-medium">Wallet Address</p>
+          <h2 class="text-sm font-mono font-bold text-gray-800 mt-1 break-all">{{ walletAddress || '-' }}</h2>
+          <p class="text-xs text-gray-400 mt-2">Wallet Terdaftar</p>
+        </div>
+        <div class="card">
+          <p class="text-sm text-gray-500 font-medium">Status</p>
+          <h2 class="text-3xl font-bold" :class="isActive ? 'text-green-600' : 'text-red-600'">
+            {{ isActive ? '✅ Terdaftar' : '❌ Belum Terdaftar' }}
+          </h2>
+          <p class="text-xs text-gray-400 mt-2">Status di Smart Contract</p>
         </div>
       </div>
 
@@ -59,10 +71,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../store/auth'
+import { useContract } from '../composables/useContract'
 import api from '../services/api'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const contract = useContract()
 
 const certificates = ref([])
 
@@ -75,6 +89,14 @@ const totalSertifikat = computed(() => {
   return certificates.value.length
 })
 
+// 🔥 WALLET ADDRESS
+const walletAddress = computed(() => {
+  return authStore.user?.wallet_address || contract.walletAddress.value || '-'
+})
+
+// 🔥 STATUS AKTIF DI BLOCKCHAIN
+const isActive = ref(false)
+
 // 🔥 AMBIL DATA SERTIFIKAT
 const fetchCertificates = async () => {
   try {
@@ -85,10 +107,27 @@ const fetchCertificates = async () => {
   }
 }
 
+// 🔥 CEK STATUS WALLET DI BLOCKCHAIN
+const checkBlockchainStatus = async () => {
+  if (!walletAddress.value || walletAddress.value === '-') return
+  
+  try {
+    const status = await contract.cekStatusPenerbit(walletAddress.value)
+    isActive.value = status
+  } catch (error) {
+    console.error('Gagal cek status blockchain:', error)
+    isActive.value = false
+  }
+}
+
 const logout = () => {
   authStore.logout()
   router.push('/')
 }
 
-onMounted(fetchCertificates)
+onMounted(async () => {
+  await fetchCertificates()
+  await contract.connectWallet()
+  await checkBlockchainStatus()
+})
 </script>
